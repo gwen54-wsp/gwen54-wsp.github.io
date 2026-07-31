@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>四维场景地图 · 三层悬停版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+            background: #f5f2ed;
+            min-height: 100vh;
+            padding: 28px 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        .cover {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+        .cover h1 {
+            font-weight: 300;
+            font-size: 30px;
+            letter-spacing: 8px;
+            color: #1e1c1a;
+        }
+        .cover p {
+            color: #b3a69b;
+            font-size: 13px;
+            letter-spacing: 2px;
+            font-weight: 300;
+            margin-top: 4px;
+        }
+        .cover .hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #bfb4a9;
+            background: #ede8e2;
+            display: inline-block;
+            padding: 3px 22px;
+            border-radius: 20px;
+            letter-spacing: 1px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 22px 16px 18px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.09);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0ebe6;
+            flex-shrink: 0;
+        }
+        .card-header .icon {
+            font-size: 26px;
+            line-height: 1;
+        }
+        .card-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a1a1a;
+            letter-spacing: 1px;
+        }
+        .card-header .badge {
+            margin-left: auto;
+            background: #f0ebe6;
+            color: #7a6b60;
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        /* 子分类标题 */
+        .sub-section {
+            margin-bottom: 12px;
+        }
+        .sub-section:last-child {
+            margin-bottom: 0;
+        }
+        .sub-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #b3a69b;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sub-label .count {
+            font-weight: 400;
+            font-size: 10px;
+            color: #ccc2b8;
+        }
+
+        /* 场景标签组 */
+        .tag-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px 6px;
+        }
+
+        /* 每个场景标签 = 悬停触发器 */
+        .scene-tag {
+            position: relative;
+            font-size: 12.5px;
+            color: #3d3a37;
+            background: #f7f4f0;
+            padding: 4px 14px;
+            border-radius: 20px;
+            border: 1px solid transparent;
+            line-height: 1.5;
+            cursor: help;
+            transition: all 0.2s;
+            letter-spacing: 0.2px;
+        }
+        .scene-tag:hover {
+            background: #e8e0d8;
+            border-color: #d5cbc2;
+        }
+
+        /* ===== Tooltip 弹出框 ===== */
+        .scene-tag .tooltip {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%) translateY(4px);
+            top: calc(100% + 10px);
+            background: #1e1c1a;
+            color: #f0ebe6;
+            padding: 16px 20px 14px;
+            border-radius: 14px;
+            min-width: 280px;
+            max-width: 420px;
+            width: max-content;
+            box-shadow: 0 14px 44px rgba(0,0,0,0.35);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            z-index: 200;
+            text-align: left;
+            line-height: 1.7;
+            font-size: 13px;
+            font-weight: 400;
+            letter-spacing: 0.2px;
+        }
+        .scene-tag .tooltip::before {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 7px solid transparent;
+            border-bottom-color: #1e1c1a;
+        }
+        .scene-tag:hover .tooltip {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0px);
+            pointer-events: none;
+        }
+
+        .tooltip .tt-scene {
+            font-size: 16px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 4px;
+            letter-spacing: 0.5px;
+        }
+        .tooltip .tt-mood {
+            font-size: 13px;
+            color: #e8d5c4;
+            margin-bottom: 8px;
+            font-style: italic;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            padding-bottom: 6px;
+        }
+        .tooltip .tt-row {
+            display: flex;
+            gap: 6px;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .tooltip .tt-row:last-child {
+            border-bottom: none;
+        }
+        .tooltip .tt-label {
+            color: #b3a69b;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            min-width: 52px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .tooltip .tt-value {
+            color: #f0ebe6;
+            font-size: 12.5px;
+        }
+        .tooltip .tt-value .em {
+            color: #e8d5c4;
+            font-style: italic;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 28px;
+            color: #bfb4a9;
+            font-size: 13px;
+            letter-spacing: 1px;
+        }
+        .footer span {
+            background: #ede8e2;
+            padding: 2px 18px;
+            border-radius: 20px;
+            color: #7a6b60;
+        }
+
+        /* 响应式 */
+        @media (max-width: 1100px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 14px;
+            }
+            .scene-tag .tooltip {
+                min-width: 220px;
+                max-width: 320px;
+                left: 0;
+                transform: translateX(0) translateY(4px);
+                font-size: 12px;
+                padding: 12px 14px;
+            }
+            .scene-tag:hover .tooltip {
+                transform: translateX(0) translateY(0px);
+            }
+            .scene-tag .tooltip::before {
+                left: 20%;
+            }
+        }
+        @media (max-width: 600px) {
+            .grid {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+            .cover h1 {
+                font-size: 22px;
+                letter-spacing: 4px;
+            }
+            .card {
+                padding: 16px 12px;
+            }
+            .scene-tag {
+                font-size: 12px;
+                padding: 3px 12px;
+            }
+            .scene-tag .tooltip {
+                min-width: 180px;
+                max-width: 260px;
+                font-size: 11.5px;
+                padding: 10px 12px;
+                left: 0;
+                transform: translateX(0) translateY(4px);
+            }
+            .scene-tag:hover .tooltip {
+                transform: translateX(0) translateY(0px);
+            }
+            .scene-tag .tooltip::before {
+                left: 16%;
+            }
+            .tooltip .tt-scene {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="cover">
+        <h1>✦ 穿衣场景 · 四维地图 ✦</h1>
+        <p>时间 · 空间 · 关系 · 身体</p>
+        <div class="hint">🖱️ 悬停场景标签 → 展开完整信息</div>
+    </div>
+
+    <div class="grid">
+
+        <!-- ======================================================== -->
+        <!-- 卡片1：时间 -->
+        <!-- ======================================================== -->
+        <div class="card">
+            <div class="card-header">
+                <span class="icon">⏰</span>
+                <h2>时间</h2>
+                <span class="badge">16 场景</span>
+            </div>
+
+            <!-- 季节 -->
+            <div class="sub-section">
+                <div class="sub-label">🌿 季节 <span class="count">4项</span></div>
+                <div class="tag-group">
+                    <!-- 春天 -->
+                    <span class="scene-tag">
+                        春天
+                        <span class="tooltip">
+                            <div class="tt-scene">🌸 春天</div>
+                            <div class="tt-mood">🎭 春日浪漫 · 想把春天穿在身上</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">乍暖还寒 · 换季第一天 · 樱花开了 · 春雨绵绵 · 早晚温差大</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">叠穿、薄外套、风衣、小碎花、亮色</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“终于可以脱下羽绒服了”</span></span></div>
+                        </span>
+                    </span>
+                    <!-- 夏天 -->
+                    <span class="scene-tag">
+                        夏天
+                        <span class="tooltip">
+                            <div class="tt-scene">☀️ 夏天</div>
+                            <div class="tt-mood">🎭 夏日清爽 · 夏天就是要穿得像一杯冰柠檬茶</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">暴晒40度 · 空调房内外切换 · 闷热潮湿 · 傍晚凉风</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">防晒、轻薄、吊带、短裤、真丝、亚麻</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“能穿多少穿多少”</span></span></div>
+                        </span>
+                    </span>
+                    <!-- 秋天 -->
+                    <span class="scene-tag">
+                        秋天
+                        <span class="tooltip">
+                            <div class="tt-scene">🍂 秋天</div>
+                            <div class="tt-mood">🎭 秋日温柔 · 秋天是穿风衣最好的理由</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">第一阵凉风 · 落叶季 · 桂花开了 · 早晚凉中午热</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">针织开衫、风衣、暖色调、复古感</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“穿卫衣不冷穿短袖不热的季节”</span></span></div>
+                        </span>
+                    </span>
+                    <!-- 冬天 -->
+                    <span class="scene-tag">
+                        冬天
+                        <span class="tooltip">
+                            <div class="tt-scene">❄️ 冬天</div>
+                            <div class="tt-mood">🎭 冬日温暖 · 冬天最暖的不是暖气，是这件毛衣</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">寒潮来袭 · 室内暖气室外冷 · 年末了</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">大衣、羽绒服、叠穿、高领、毛茸茸</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“在温度和风度之间反复横跳”</span></span></div>
+                        </span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 时段 -->
+            <div class="sub-section">
+                <div class="sub-label">🌓 时段 <span class="count">6项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">
+                        清晨
+                        <span class="tooltip">
+                            <div class="tt-scene">🌅 清晨</div>
+                            <div class="tt-mood">🎭 清晨清醒 · 清晨的第一套搭配，决定了一天的节奏</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">天刚亮 · 还没睡醒 · 赶早班机</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">舒服、方便、不想思考</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“脑子还没醒，身体先出门了”</span></span></div>
+                        </span>
+                    </span>
+                    <span class="scene-tag">
+                        上午
+                        <span class="tooltip">
+                            <div class="tt-scene">☀️ 上午</div>
+                            <div class="tt-mood">🎭 清晨清醒 · 精力最旺的时刻</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">精力最旺 · 一天开始 · 见人</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">提气、有精神、第一印象</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“上午的状态决定了一天的走向”</span></span></div>
+                        </span>
+                    </span>
+                    <span class="scene-tag">
+                        午后
+                        <span class="tooltip">
+                            <div class="tt-scene">🌤️ 午后</div>
+                            <div class="tt-mood">🎭 午后慵懒 · 午后不工作，也不穿工作的衣服</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">犯困 · 阳光正好 · 下午茶</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">慵懒、松弛、想要一点甜</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“下午三点，需要一杯咖啡和一件好看的衣服提神”</span></span></div>
+                        </span>
+                    </span>
+                    <span class="scene-tag">
+                        傍晚
+                        <span class="tooltip">
+                            <div class="tt-scene">🌆 傍晚</div>
+                            <div class="tt-mood">🎭 过渡时刻 · 白天到夜晚的无缝切换</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">将暗未暗 · 下班 · 赴约</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">过渡感、白天到夜晚无缝切换</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“白天通勤晚上约会，一套搞定”</span></span></div>
+                        </span>
+                    </span>
+                    <span class="scene-tag">
+                        夜晚
+                        <span class="tooltip">
+                            <div class="tt-scene">🌙 夜晚</div>
+                            <div class="tt-mood">🎭 夜晚浪漫 · 夜晚是衣服的第二层皮肤</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">灯光下 · 晚餐 · 派对 · 夜景</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有氛围感、亮眼、神秘感</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“天黑之后，衣服可以更放肆一点”</span></span></div>
+                        </span>
+                    </span>
+                    <span class="scene-tag">
+                        凌晨
+                        <span class="tooltip">
+                            <div class="tt-scene">🌌 凌晨</div>
+                            <div class="tt-mood">🎭 深夜独白 · 凌晨三点还醒着的人，穿得像在跟自己和解</div>
+                            <div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">赶飞机 · 加班回家 · 失眠</span></div>
+                            <div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">极致舒服、保暖、暗色系</span></div>
+                            <div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“凌晨三点还醒着的人，穿得像在跟自己和解”</span></span></div>
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- 卡片2：空间 -->
+        <!-- ======================================================== -->
+        <div class="card">
+            <div class="card-header">
+                <span class="icon">🌍</span>
+                <h2>空间</h2>
+                <span class="badge">27 场景</span>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">💼 职场与商务 <span class="count">7项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">日常通勤<span class="tooltip"><div class="tt-scene">🚇 日常通勤</div><div class="tt-mood">💼 职场日常 · 每天穿给同一群人看，但要每天不一样</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">地铁 · 公交 · 开车</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">舒服但体面、坐得住、不皱</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“每天穿给同一群人看，但要每天不一样”</span></span></div></span></span>
+                    <span class="scene-tag">周一例会<span class="tooltip"><div class="tt-scene">📋 周一例会</div><div class="tt-mood">💼 职场冲锋 · 周一例会，衣服就是你的发言稿</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">周会 · 汇报 · 被老板点名</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">打起精神、有存在感、不出错</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“周一例会，衣服就是你的发言稿”</span></span></div></span></span>
+                    <span class="scene-tag">见重要客户<span class="tooltip"><div class="tt-scene">🤝 见重要客户</div><div class="tt-mood">💼 专业信赖 · 谈判桌上，衣服是第一份履历</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">第一次见面 · 大客户 · 谈判 · 路演</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">专业、有底气、值得信赖</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“谈判桌上，衣服是第一份履历”</span></span></div></span></span>
+                    <span class="scene-tag">面试/入职<span class="tooltip"><div class="tt-scene">📄 面试/入职</div><div class="tt-mood">💼 第一印象 · 穿得像已经在那个位置上了</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">第一天 · 新机会 · 第一印象</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">得体、不怯场、装大人</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“穿得像已经在那个位置上了”</span></span></div></span></span>
+                    <span class="scene-tag">升职第一天<span class="tooltip"><div class="tt-scene">⬆️ 升职第一天</div><div class="tt-mood">💼 新身份 · 头衔变了，衣服也要跟上</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">新头衔 · 新座位</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">符合新身份、更有气场</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“头衔变了，衣服也要跟上”</span></span></div></span></span>
+                    <span class="scene-tag">年会/晚宴<span class="tooltip"><div class="tt-scene">🎉 年会/晚宴</div><div class="tt-mood">💼 高光时刻 · 一年一次，用力一点也没关系</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">正式场合 · 上台领奖</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">隆重、精致、被看见</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“一年一次，用力一点也没关系”</span></span></div></span></span>
+                    <span class="scene-tag">出差途中<span class="tooltip"><div class="tt-scene">✈️ 出差途中</div><div class="tt-mood">💼 在路上 · 在路上也要好看，是我的倔强</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">高铁 · 机场 · 酒店</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">抗皱、好行动、舒服能睡</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“在路上也要好看，是我的倔强”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🍽️ 社交场所 <span class="count">6项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">餐厅<span class="tooltip"><div class="tt-scene">🍴 餐厅</div><div class="tt-mood">🍽️ 烟火气 · 吃火锅也要穿得好看，但先让我围个围兜</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">日常 · 高档 · 火锅</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">得体、不蹭到油、氛围感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“吃火锅也要穿得好看，但先让我围个围兜”</span></span></div></span></span>
+                    <span class="scene-tag">咖啡馆/书店<span class="tooltip"><div class="tt-scene">☕ 咖啡馆/书店</div><div class="tt-mood">🍽️ 文艺时光 · 一杯咖啡一本书，穿搭不要太用力</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">文艺 · 安静 · 充电</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有书卷气、不费力</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“一杯咖啡一本书，穿搭不要太用力”</span></span></div></span></span>
+                    <span class="scene-tag">展览/美术馆<span class="tooltip"><div class="tt-scene">🎨 展览/美术馆</div><div class="tt-mood">🍽️ 审美现场 · 看展的衣服，要比展品低调一点</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">看展 · 文化氛围</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有品位、氛围感、不费力时髦</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“看展的衣服，要比展品低调一点”</span></span></div></span></span>
+                    <span class="scene-tag">音乐厅/剧院<span class="tooltip"><div class="tt-scene">🎵 音乐厅/剧院</div><div class="tt-mood">🍽️ 暗夜仪式 · 黑暗中大家看的不是你的脸，是你的轮廓</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">话剧 · 音乐会</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">正式但有松弛感、暗色系</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“黑暗中大家看的不是你的脸，是你的轮廓”</span></span></div></span></span>
+                    <span class="scene-tag">酒吧/派对<span class="tooltip"><div class="tt-scene">🍸 酒吧/派对</div><div class="tt-mood">🍽️ 夜间释放 · 晚上的我，是另一个版本的我</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">小酌 · 晚上出行</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">大胆、有态度、神秘感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“晚上的我，是另一个版本的我”</span></span></div></span></span>
+                    <span class="scene-tag">婚礼/生日<span class="tooltip"><div class="tt-scene">💒 婚礼/生日</div><div class="tt-mood">🍽️ 见证时刻 · 主角是别人，但我也要出现在合照里</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">被邀请 · 隆重场合</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">喜庆、不抢风头但好看</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“主角是别人，但我也要出现在合照里”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🏔️ 户外与旅行 <span class="count">5项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">城市暴走<span class="tooltip"><div class="tt-scene">🚶 城市暴走</div><div class="tt-mood">🏔️ 探索城市 · 暴走一整天，脚和衣服都不能掉链子</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">一天两万步 · 逛景点</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">好走、不磨脚、能装东西</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“暴走一整天，脚和衣服都不能掉链子”</span></span></div></span></span>
+                    <span class="scene-tag">海岛度假<span class="tooltip"><div class="tt-scene">🏖️ 海岛度假</div><div class="tt-mood">🏔️ 逃离日常 · 海风吹过裙摆的时候，觉得自己在拍电影</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">沙滩 · 晒太阳 · 拍照</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">度假感、印花、防晒、上镜</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“海风吹过裙摆的时候，觉得自己在拍电影”</span></span></div></span></span>
+                    <span class="scene-tag">爬山徒步<span class="tooltip"><div class="tt-scene">⛰️ 爬山徒步</div><div class="tt-mood">🏔️ 回归自然 · 舒服比好看重要，但如果都想要呢？</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">大自然 · 出汗</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">功能性、防风防水、不矫情</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“舒服比好看重要，但如果都想要呢？”</span></span></div></span></span>
+                    <span class="scene-tag">公园野餐<span class="tooltip"><div class="tt-scene">🧺 公园野餐</div><div class="tt-mood">🏔️ 周末放空 · 草地上随便一坐，衣服要不怕皱</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">周末郊游 · 草地</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">轻松、亮色、好坐</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“草地上随便一坐，衣服要不怕皱”</span></span></div></span></span>
+                    <span class="scene-tag">赶路途中<span class="tooltip"><div class="tt-scene">🚄 赶路途中</div><div class="tt-mood">🏔️ 在路上 · 飞机上睡到东倒西歪也要好看</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">长途交通 · 飞机高铁</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">舒服能睡、抗皱、下了飞机也好看</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“飞机上睡到东倒西歪也要好看”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🏠 居家与独处 <span class="count">5项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">宅家追剧<span class="tooltip"><div class="tt-scene">🛋️ 宅家追剧</div><div class="tt-mood">🏠 极致放松 · 周末的我，不服务任何人，包括衣服</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">周末 · 外卖 · 睡到自然醒</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">极致舒服、做自己、像没穿</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“周末的我，不服务任何人，包括衣服”</span></span></div></span></span>
+                    <span class="scene-tag">咖啡馆自习<span class="tooltip"><div class="tt-scene">📖 咖啡馆自习</div><div class="tt-mood">🏠 独处时光 · 一个人待着的时候，穿给自己看</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">一个人 · 发呆</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">安静、自由、有书卷气</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“一个人待着的时候，穿给自己看”</span></span></div></span></span>
+                    <span class="scene-tag">健身房<span class="tooltip"><div class="tt-scene">🏋️ 健身房</div><div class="tt-mood">🏠 自我管理 · 穿上运动服的那一秒，已经觉得自己瘦了</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">瑜伽 · 跑步 · 撸铁</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有活力、自律、轻运动感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“穿上运动服的那一秒，已经觉得自己瘦了”</span></span></div></span></span>
+                    <span class="scene-tag">拿快递<span class="tooltip"><div class="tt-scene">📦 拿快递</div><div class="tt-mood">🏠 下楼瞬间 · 下楼拿个快递，穿得像刚睡醒也没关系吧</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">便利店 · 超市</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">随手抓、不太丑、不想被人认出来</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“下楼拿个快递，穿得像刚睡醒也没关系吧”</span></span></div></span></span>
+                    <span class="scene-tag">住好酒店<span class="tooltip"><div class="tt-scene">🏨 住好酒店</div><div class="tt-mood">🏠 自我犒赏 · 好的酒店值得好的睡衣</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">民宿 · 泡澡 · 看夜景</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">慵懒精致、对自己好一点</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“好的酒店值得好的睡衣”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">📸 特殊场合 <span class="count">4项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">直播出镜<span class="tooltip"><div class="tt-scene">📹 直播出镜</div><div class="tt-mood">📸 镜头前 · 镜头吃妆也吃色，今天穿得比平时用力一点</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">开播前 · 面对镜头</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">上镜、有辨识度、吸睛</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“镜头吃妆也吃色，今天穿得比平时用力一点”</span></span></div></span></span>
+                    <span class="scene-tag">拍照打卡<span class="tooltip"><div class="tt-scene">📷 拍照打卡</div><div class="tt-mood">📸 出片时刻 · 来都来了，不能输在朋友圈</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">网红点 · 出片</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">上镜、和背景搭配</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“来都来了，不能输在朋友圈”</span></span></div></span></span>
+                    <span class="scene-tag">医院体检<span class="tooltip"><div class="tt-scene">🏥 医院体检</div><div class="tt-mood">📸 实用至上 · 穿得越简单，检查越顺利</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">检查 · 穿脱方便</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">方便穿脱、宽松、不勒</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“穿得越简单，检查越顺利”</span></span></div></span></span>
+                    <span class="scene-tag">毕业典礼<span class="tooltip"><div class="tt-scene">🎓 毕业典礼</div><div class="tt-mood">📸 青春告别 · 最后一天当学生，想被记住</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">拍毕业照 · 青春最后一天</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">纪念、告别、未来可期</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“最后一天当学生，想被记住”</span></span></div></span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- 卡片3：关系 -->
+        <!-- ======================================================== -->
+        <div class="card">
+            <div class="card-header">
+                <span class="icon">👥</span>
+                <h2>关系</h2>
+                <span class="badge">22 场景</span>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🧘 自己 · 独处 <span class="count">5项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">想被看见<span class="tooltip"><div class="tt-scene">✨ 想被看见</div><div class="tt-mood">🧘 自我表达 · 今天想让世界看我一眼</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">今天想发光 · 想让世界看到我</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">亮色、有设计感、配饰隆重</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天想让世界看我一眼”</span></span></div></span></span>
+                    <span class="scene-tag">想隐身<span class="tooltip"><div class="tt-scene">🌑 想隐身</div><div class="tt-mood">🧘 自我保护 · 今天不想说话，衣服替我挡住了所有人</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">不想说话 · 不想被注意到</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">黑色、宽松、不露肤、中性色</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天不想说话，衣服替我挡住了所有人”</span></span></div></span></span>
+                    <span class="scene-tag">宠爱自己<span class="tooltip"><div class="tt-scene">💎 宠爱自己</div><div class="tt-mood">🧘 自我犒赏 · 买的时候心疼，穿上那一刻觉得值得</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">对自己好一点 · 犒劳自己</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">真丝、羊绒、贴身柔软的面料</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“这件衣服买的时候心疼，但穿上那一刻觉得值得”</span></span></div></span></span>
+                    <span class="scene-tag">换个人设<span class="tooltip"><div class="tt-scene">🔄 换个人设</div><div class="tt-mood">🧘 自我探索 · 今天不是平时的我，是另一个版本的我</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">尝试平时不敢穿的风格</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有挑战的搭配 · 反差感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天不是平时的我，是另一个版本的我”</span></span></div></span></span>
+                    <span class="scene-tag">回到小时候<span class="tooltip"><div class="tt-scene">🧒 回到小时候</div><div class="tt-mood">🧘 怀旧时刻 · 今天不想当大人</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">不想当大人 · 怀旧</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">卫衣、帆布鞋、背带裤</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天不想当大人”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">💕 伴侣 <span class="count">6项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">第一次约会<span class="tooltip"><div class="tt-scene">💗 第一次约会</div><div class="tt-mood">💕 心动初见 · 想让你记住我穿这件的样子</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">心动 · 想被记住</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">温柔、恰到好处的精致</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“想让你记住我穿这件的样子”</span></span></div></span></span>
+                    <span class="scene-tag">热恋约会<span class="tooltip"><div class="tt-scene">💖 热恋约会</div><div class="tt-mood">💕 甜蜜仪式 · 见你之前的一个小时，是最认真的一小时</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">每周见面 · 惊喜</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">用心打扮、有仪式感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“见你之前的一个小时，是最认真的一小时”</span></span></div></span></span>
+                    <span class="scene-tag">老夫老妻<span class="tooltip"><div class="tt-scene">🏡 老夫老妻</div><div class="tt-mood">💕 日常陪伴 · 在一起很久了，但偶尔还是想让你眼前一亮</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">同居日常 · 买菜散步</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">舒服但偶尔好看一下</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“在一起很久了，但偶尔还是想让你眼前一亮”</span></span></div></span></span>
+                    <span class="scene-tag">纪念日<span class="tooltip"><div class="tt-scene">🎂 纪念日</div><div class="tt-mood">💕 特别之日 · 今天值得一件特别的衣服</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">生日 · 特殊日子</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">隆重、浪漫、特别</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天值得一件特别的衣服”</span></span></div></span></span>
+                    <span class="scene-tag">见家长<span class="tooltip"><div class="tt-scene">👪 见家长</div><div class="tt-mood">💕 第一印象 · 第一次见阿姨，穿得比面试还认真</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">对方父母 · 第一印象</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">乖、得体、长辈喜欢</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“第一次见阿姨，穿得比面试还认真”</span></span></div></span></span>
+                    <span class="scene-tag">求婚/被求婚<span class="tooltip"><div class="tt-scene">💍 求婚/被求婚</div><div class="tt-mood">💕 人生大事 · 如果今天有人要跪下，我要让他跪得值得</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">人生重要时刻</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">重要、值得纪念、好看</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“如果今天有人要跪下，我要让他跪得值得”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">👨‍👩‍👧‍👦 家人 <span class="count">4项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">家庭聚餐<span class="tooltip"><div class="tt-scene">🍲 家庭聚餐</div><div class="tt-mood">👨‍👩‍👧‍👦 团圆温暖 · 爸妈觉得我穿得好看，是最高级的赞美</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">周末 · 团圆</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">得体、温暖、不出格</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“爸妈觉得我穿得好看，是最高级的赞美”</span></span></div></span></span>
+                    <span class="scene-tag">接孩子放学<span class="tooltip"><div class="tt-scene">🏫 接孩子放学</div><div class="tt-mood">👨‍👩‍👧‍👦 妈妈时刻 · 校门口十分钟，也是我的秀场</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">校门口 · 家长会</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">得体但不刻意、妈妈也有风格</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“校门口十分钟，也是我的秀场”</span></span></div></span></span>
+                    <span class="scene-tag">回老家过年<span class="tooltip"><div class="tt-scene">🧧 回老家过年</div><div class="tt-mood">👨‍👩‍👧‍👦 归乡团圆 · 一年回一次家，穿得让奶奶放心</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">过年 · 团圆</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">喜庆、保暖、长辈嘴里的"好看"</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“一年回一次家，穿得让奶奶放心”</span></span></div></span></span>
+                    <span class="scene-tag">妈妈选的<span class="tooltip"><div class="tt-scene">💝 妈妈选的</div><div class="tt-mood">👨‍👩‍👧‍👦 被爱着 · 这件是妈妈选的，她说适合我</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">和妈妈逛街 · 妈妈送的礼物</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">温暖、被爱着</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“这件是妈妈选的，她说适合我”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🤝 朋友 &amp; 同事 <span class="count">7项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">闺蜜下午茶<span class="tooltip"><div class="tt-scene">☕ 闺蜜下午茶</div><div class="tt-mood">🤝 闺蜜时光 · 和她的合照，谁丑谁尴尬</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">逛街 · 八卦 · 拍照</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">亮眼、上镜、轻松时髦</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“和她的合照，谁丑谁尴尬”</span></span></div></span></span>
+                    <span class="scene-tag">同学聚会<span class="tooltip"><div class="tt-scene">🎓 同学聚会</div><div class="tt-mood">🤝 久别重逢 · 十年不见，想让你觉得我过得挺好</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">多年不见 · 暗暗较劲</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">云淡风轻的贵气、赢很大但不刻意</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“十年不见，想让你觉得我过得挺好”</span></span></div></span></span>
+                    <span class="scene-tag">前任婚礼<span class="tooltip"><div class="tt-scene">💔 前任婚礼</div><div class="tt-mood">🤝 云淡风轻 · 祝你幸福，但我今天也要很好看</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">收到请柬 · 不能输</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">美但不刻意、云淡风轻</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“祝你幸福，但我今天也要很好看”</span></span></div></span></span>
+                    <span class="scene-tag">第一天入职<span class="tooltip"><div class="tt-scene">🆕 第一天入职</div><div class="tt-mood">🤝 崭新开始 · 第一天，想让新同事觉得"这个人不错"</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">新团队 · 第一印象</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">得体、友好、有记忆点</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“第一天，想让新同事觉得'这个人不错'”</span></span></div></span></span>
+                    <span class="scene-tag">汇报/提案<span class="tooltip"><div class="tt-scene">📊 汇报/提案</div><div class="tt-mood">🤝 专业时刻 · 站在老板面前，衣服就是你的底气</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">向老板汇报 · 述职</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">专业、有准备、靠谱</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“站在老板面前，衣服就是你的底气”</span></span></div></span></span>
+                    <span class="scene-tag">团队聚餐<span class="tooltip"><div class="tt-scene">🍻 团队聚餐</div><div class="tt-mood">🤝 下班后 · 下了班和同事吃饭，不能太正式也不能太随意</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">团建 · 下了班</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">放松、有团队感、好活动</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“下了班和同事吃饭，不能太正式也不能太随意”</span></span></div></span></span>
+                    <span class="scene-tag">见网友<span class="tooltip"><div class="tt-scene">💻 见网友</div><div class="tt-mood">🤝 初次见面 · 网恋奔现，穿得跟照片一样重要</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">陌生人 · 第一次见面</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">安全、得体、不骗照</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“网恋奔现，穿得跟照片一样重要”</span></span></div></span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- 卡片4：身体 -->
+        <!-- ======================================================== -->
+        <div class="card">
+            <div class="card-header">
+                <span class="icon">🧘</span>
+                <h2>身体</h2>
+                <span class="badge">16 场景</span>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">🩸 生理期 <span class="count">2项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">生理期第一天<span class="tooltip"><div class="tt-scene">🩸 生理期第一天</div><div class="tt-mood">🧘 温柔以待 · 今天不想系扣子，不想拉链，不想思考</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">痛 · 胀 · 累</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">松紧带、不勒肚子、柔软面料</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天不想系扣子，不想拉链，不想思考”</span></span></div></span></span>
+                    <span class="scene-tag">生理期后期<span class="tooltip"><div class="tt-scene">🩸 生理期后期</div><div class="tt-mood">🧘 逐渐放松 · 不勒肚子是我今天唯一的穿搭法则</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">好一点但不想勒</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">宽松但不邋遢、有型但不紧</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“不勒肚子是我今天唯一的穿搭法则”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">😴 睡眠状态 <span class="count">3项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">睡得很好<span class="tooltip"><div class="tt-scene">😴 睡得很好</div><div class="tt-mood">🧘 满血复活 · 睡饱了，整个人都支棱起来了</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">精力充沛 · 满血复活</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">明亮的颜色、利落的廓形</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“睡饱了，整个人都支棱起来了”</span></span></div></span></span>
+                    <span class="scene-tag">熬夜了<span class="tooltip"><div class="tt-scene">🌙 熬夜了</div><div class="tt-mood">🧘 撑住气场 · 昨晚没睡好，今天要靠衣服撑气场</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">睡得少 · 黑眼圈</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">提气色、遮倦容、有精神感</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“昨晚没睡好，今天要靠衣服撑气场”</span></span></div></span></span>
+                    <span class="scene-tag">失眠一整夜<span class="tooltip"><div class="tt-scene">🌌 失眠一整夜</div><div class="tt-mood">🧘 柔软庇护 · 衣服可以是我的被窝</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">没睡 · 疲惫</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">遮、软、不想被看到</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“衣服可以是我的被窝”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">⚖️ 身材变化 <span class="count">4项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">最近瘦了<span class="tooltip"><div class="tt-scene">💪 最近瘦了</div><div class="tt-mood">⚖️ 自信绽放 · 终于可以穿这件了，等了三个月</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">敢穿以前不敢穿的</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">露腰 · 露肩 · 修身款</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“终于可以穿这件了，等了三个月”</span></span></div></span></span>
+                    <span class="scene-tag">最近胖了<span class="tooltip"><div class="tt-scene">⚖️ 最近胖了</div><div class="tt-mood">⚖️ 自我接纳 · 胖了也是我，不穿勒死人的那条裙子就行</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">不想被审判</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">包容、遮但不藏</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“胖了也是我，不穿勒死人的那条裙子就行”</span></span></div></span></span>
+                    <span class="scene-tag">刚吃完大餐<span class="tooltip"><div class="tt-scene">🍜 刚吃完大餐</div><div class="tt-mood">⚖️ 吃饱了 · 火锅吃撑了，还好今天穿的是松紧腰</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">吃撑了 · 火锅</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">腰围有余量、放松不勒</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“火锅吃撑了，还好今天穿的是松紧腰”</span></span></div></span></span>
+                    <span class="scene-tag">水肿了<span class="tooltip"><div class="tt-scene">💧 水肿了</div><div class="tt-mood">⚖️ 胀感时刻 · 今天整个人是胀的，衣服不能是紧的</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">浮肿 · 胀</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">不紧身、暗色系</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天整个人是胀的，衣服不能是紧的”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">✨ 皮肤状态 <span class="count">3项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">晒黑了<span class="tooltip"><div class="tt-scene">☀️ 晒黑了</div><div class="tt-mood">✨ 肤色自信 · 今年晒成了小麦色，发现穿白色比黑色更好看了</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">肤色变化 · 夏天</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">适合新肤色的颜色</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今年晒成了小麦色，发现穿白色比黑色更好看了”</span></span></div></span></span>
+                    <span class="scene-tag">变白了<span class="tooltip"><div class="tt-scene">🌟 变白了</div><div class="tt-mood">✨ 透亮时刻 · 白了之后，发现衣柜里多了好多颜色</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">肤色变亮</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">显白色系</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“白了之后，发现衣柜里多了好多颜色”</span></span></div></span></span>
+                    <span class="scene-tag">长痘/过敏<span class="tooltip"><div class="tt-scene">😷 长痘/过敏</div><div class="tt-mood">✨ 敏感时刻 · 脸在闹脾气，衣服要够温柔</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">皮肤在闹脾气</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">不露、不磨皮肤、柔软面料</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“脸在闹脾气，衣服要够温柔”</span></span></div></span></span>
+                </div>
+            </div>
+
+            <div class="sub-section">
+                <div class="sub-label">💪 身体舒适度 <span class="count">4项</span></div>
+                <div class="tag-group">
+                    <span class="scene-tag">精力充沛<span class="tooltip"><div class="tt-scene">⚡ 精力充沛</div><div class="tt-mood">💪 满格状态 · 今天状态满分，穿什么都有道理</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">状态好 · 满格</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">有结构感的衣服、有挑战的搭配</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天状态满分，穿什么都有道理”</span></span></div></span></span>
+                    <span class="scene-tag">疲惫被掏空<span class="tooltip"><div class="tt-scene">😩 疲惫被掏空</div><div class="tt-mood">💪 需要拥抱 · 今天只想被衣服抱着</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">累 · 不想动</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">舒服、不束缚、不想被衣服打扰</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“今天只想被衣服抱着”</span></span></div></span></span>
+                    <span class="scene-tag">感冒了<span class="tooltip"><div class="tt-scene">🤧 感冒了</div><div class="tt-mood">💪 需要温暖 · 生病的时候，一件好穿脱的衣服比什么都重要</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">不舒服 · 怕冷</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">保暖、柔软、好穿脱</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“生病的时候，一件好穿脱的衣服比什么都重要”</span></span></div></span></span>
+                    <span class="scene-tag">刚运动完<span class="tooltip"><div class="tt-scene">🏃 刚运动完</div><div class="tt-mood">💪 运动后 · 练完不想换衣服，但也不想穿得像刚练完</div><div class="tt-row"><span class="tt-label">场景关键词</span><span class="tt-value">练完 · 放松</span></div><div class="tt-row"><span class="tt-label">穿搭关键词</span><span class="tt-value">athflow风、不邋遢</span></div><div class="tt-row"><span class="tt-label">典型触发词</span><span class="tt-value"><span class="em">“练完不想换衣服，但也不想穿得像刚练完”</span></span></div></span></span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        <span>✦ 4 大维度 · 16 个子分类 · 80+ 场景标签 · 悬停即览完整信息 ✦</span>
+    </div>
+</div>
+</body>
+</html>
